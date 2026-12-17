@@ -36,7 +36,7 @@ sudo ./scripts/install_nvidia_nsight_perf.sh --uninstall
 > **Re-installing.** Running the install command a second time while
 > the unit is already in place is treated as an accident and refused
 > (you'll see an "NVIDIA Nsight Perf service appears to be installed" error). Pass
-> `--force` to overwrite the unit and bounce the service:
+> `--force` to overwrite the unit and restart the daemon:
 > `sudo ./scripts/install_nvidia_nsight_perf.sh /path/... --force`.
 > `--uninstall` and `--status` are always idempotent and don't need
 > `--force`.
@@ -153,13 +153,19 @@ Overrides **must** keep the directory:
   directory `EACCES` at clients, which can look like a policy denial and
   divert admitted users to their user-scoped Routers.
 
-`--uninstall` removes the unit, the `/usr/lib` tmpfiles fragment created
-by this installer, stale `router.lock` / `router.*/` entries under
-`/run/nvidia/nsight-perf`, and a stale
-`/run/nvidia/nvtx/nvtx-cuda.yaml`. It leaves the `nvidia-nsight-perf`
-account, any fragment owned by another package, any `/etc` override, and
-the runtime directories themselves, which live on tmpfs and disappear on
-reboot.
+`--uninstall` removes:
+
+- The systemd unit `/etc/systemd/system/nvidia-nsight-perf.service`
+- The `/usr/lib` tmpfiles fragment created by this installer
+- Stale `router.lock` / `router.*/` entries under `/run/nvidia/nsight-perf`
+- A stale `/run/nvidia/nvtx/nvtx-cuda.yaml`
+
+It leaves:
+
+- The `nvidia-nsight-perf` account
+- Any fragment owned by another package
+- Any `/etc` override
+- The runtime directories themselves, which live on tmpfs and disappear on reboot
 
 `tmpfiles` `d` does not touch directory contents, so uninstall removes a
 leftover marker the same way it removes `router.lock`.
@@ -226,8 +232,7 @@ permissions, cgroup device limits, and container GPU visibility (for example
 If the client proves no GPU access, it sees none.
 
 The Router derives the set from the client's own open device nodes rather
-than from GPU identifiers the client claims. On Windows there is no
-equivalent per-GPU object, so the YAML policy alone applies.
+than from GPU identifiers the client claims.
 
 Like group membership, OS access is proven when the client declares it, not
 continuously. The SDK does this on connect. Widening a running client's
@@ -249,11 +254,9 @@ Job users need to be admitted by `securityPolicy` the same way any other
 client is — list the relevant users or OS groups as principals in the
 authorized-client lists (or keep the shipped `/everyone` default).
 
-Per-job scoping is no longer possible. The previous access-group design
-could add a job user for the duration of a SLURM prolog/epilog; YAML
-`securityPolicy` is read at start and is not reloaded on SIGHUP, so
-admitting a job user means editing the config and restarting the
-service. Prefer principals that already match how jobs are accounted
+YAML `securityPolicy` is read at start and is not reloaded on SIGHUP, so
+admitting a job user for one job means editing the config and restarting
+the daemon. Prefer principals that already match how jobs are accounted
 (SLURM accounts mapped to OS groups, shared job-user groups, etc.).
 
 ### GPU profiling permissions
@@ -325,8 +328,7 @@ Notes:
 - **Locking via `DeviceFileModify: 0` matters.** With it left at `1`,
   the next time any nvidia-smi-class tool runs, the kernel module may
   recreate the device node with the default mode and your
-  `chmod`/`chown` is lost. The repo's helper script applies the same
-  lock for the same reason.
+  `chmod`/`chown` is lost.
 - Profiling capabilities are **system-wide**, not per-GPU. They don't
   extend existing GPU access; the user still needs read access to the
   GPU device file itself for any actual profiling.
@@ -541,13 +543,12 @@ sudo systemd-tmpfiles --create nvidia-nsight-perf.conf
 
 A root-owned marker is left behind by a `--global` daemon run by hand and
 killed before cleanup, so it is common on a machine used for both.
-Note the daemon logs the underlying errno through `NVLOG` only, which
-release builds do not emit, so `strace -f` on the failing start is the
-only way to see it directly.
+The daemon does not log the underlying errno, so run `strace -f` on the
+failing start to see it.
 
 ### Module reload fails: `Module nvidia_uvm is in use`
 
 Common holders: `nvidia-nsight-perf.service` itself (`systemctl stop`),
 `nvidia-persistenced` (`systemctl stop`), active CUDA applications
-(find with `sudo fuser -v /dev/nvidia*`). Stop them, retry the reload.
+(find with `sudo fuser -v /dev/nvidia*`). Stop them, then retry the reload.
 If something still holds it, reboot.

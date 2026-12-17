@@ -263,12 +263,9 @@ The built-in 402 ms history covers the default 100 ms update interval, 2 ms hard
 
 The `CudaApiTrace` section provides:
 
-- `maxThreadCount` and `circularFifoEntriesPerThread` for traced-call history;
 - `maxContextCount`, `maxStreamCount`, `maxModuleCount`, and `maxFunctionCount` for CUDA objects and names;
 - `maxGraphExecCount` and `maxGraphNodeCount` for CUDA graph state;
-- `chunkCount` and `sizeofChunk` for event storage;
 - `maxStringTableEntries`, `sizeofStringTableData`, and `maxStringTableEntryLength` for names;
-- `maxObjectLifetimeEventCells` for object creation and destruction history;
 - `traceRuntimeApiCalls` to enable CUDA Runtime API tracing.
 
 Increase the relevant object or string-table limit when a trace omits objects, graph launches, or kernel names.
@@ -324,7 +321,13 @@ The `NvtxTrace` section provides:
 - `maxPushPopRangePoolCountLog2`, `maxPushPopRangeCountPerPool`, and `minPushPopRangeInlineMessageSize`;
 - `maxStackGroupPoolCountLog2`, `maxStackGroupCountPerPool`, and `minStackGroupInlineStackRefCount`.
 
-The `ThreadEvent` section provides `maxThreadCount`, `circularFifoEntriesPerThread`, `chunkCount`, `sizeofChunk`, and `maxSourceProviderCount`. Increase the corresponding storage limit when NVTX names or events are dropped.
+The `ThreadEvent` section provides:
+
+- `maxThreadCount` and `circularFifoEntriesPerThread`;
+- `chunkCount` and `sizeofChunk`;
+- `maxSourceProviderCount`.
+
+Increase the corresponding storage limit when NVTX names or events are dropped.
 
 ## Compatibility
 
